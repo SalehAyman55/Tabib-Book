@@ -1,0 +1,100 @@
+{
+  "info": {
+    "name": "Doctor Appointment API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Ali Hassan\",\n  \"email\": \"ali@example.com\",\n  \"password\": \"secret123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/user/register", "host": ["{{baseUrl}}"], "path": ["user", "register"] }
+          }
+        },
+        {
+          "name": "Sign In",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"Admin123\"\n}" },
+            "url": { "raw": "{{baseUrl}}/user/signin", "host": ["{{baseUrl}}"], "path": ["user", "signin"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Departments",
+      "item": [
+        { "name": "List Departments", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/departments/allDepartments", "host": ["{{baseUrl}}"], "path": ["departments", "allDepartments"] } } },
+        { "name": "Departments Count", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/departments/count", "host": ["{{baseUrl}}"], "path": ["departments", "count"] } } },
+        {
+          "name": "Add Department (admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "name", "value": "Cardiology", "type": "text" },
+              { "key": "description", "value": "Heart care", "type": "text" },
+              { "key": "image", "type": "file", "src": [] }
+            ] },
+            "url": { "raw": "{{baseUrl}}/departments/addDepartments", "host": ["{{baseUrl}}"], "path": ["departments", "addDepartments"] }
+          }
+        },
+        { "name": "Delete Department (admin)", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/departments/:id", "host": ["{{baseUrl}}"], "path": ["departments", ":id"] } } }
+      ]
+    },
+    {
+      "name": "Doctors",
+      "item": [
+        { "name": "List Doctors", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/doctors/allDoctors", "host": ["{{baseUrl}}"], "path": ["doctors", "allDoctors"] } } },
+        { "name": "Search Doctors", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/doctors/search?search=&department=&page=1&limit=6", "host": ["{{baseUrl}}"], "path": ["doctors", "search"], "query": [
+          { "key": "search", "value": "" }, { "key": "department", "value": "" }, { "key": "page", "value": "1" }, { "key": "limit", "value": "6" }
+        ] } } },
+        { "name": "Doctor By Id", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/doctors/:id", "host": ["{{baseUrl}}"], "path": ["doctors", ":id"] } } },
+        {
+          "name": "Add Doctor (admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "name", "value": "Dr. Ahmed Hassan", "type": "text" },
+              { "key": "department", "value": "<departmentId>", "type": "text" },
+              { "key": "description", "value": "Cardiologist", "type": "text" },
+              { "key": "experienceYears", "value": "12", "type": "text" },
+              { "key": "image", "type": "file", "src": [] }
+            ] },
+            "url": { "raw": "{{baseUrl}}/doctors/addDoctors", "host": ["{{baseUrl}}"], "path": ["doctors", "addDoctors"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Appointments",
+      "item": [
+        {
+          "name": "Create Appointment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"doctor\": \"<doctorId>\",\n  \"date\": \"2026-12-01T10:00:00.000Z\",\n  \"reason\": \"Routine checkup\"\n}" },
+            "url": { "raw": "{{baseUrl}}/appointments/createAppointment", "host": ["{{baseUrl}}"], "path": ["appointments", "createAppointment"] }
+          }
+        },
+        { "name": "My Appointments", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/appointments/myAppointments", "host": ["{{baseUrl}}"], "path": ["appointments", "myAppointments"] } } },
+        { "name": "All Appointments (admin)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": { "raw": "{{baseUrl}}/appointments/allAppointments", "host": ["{{baseUrl}}"], "path": ["appointments", "allAppointments"] } } }
+      ]
+    }
+  ]
+}
