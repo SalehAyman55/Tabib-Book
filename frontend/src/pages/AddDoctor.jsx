@@ -1,162 +1,118 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
+import { toast } from "react-toastify"
 
-function AllDoctors() {
-  const [doctors, setDoctors] = useState([])
+const emptyForm = {
+  name: "",
+  department: "",
+  experienceYears: "",
+  description: ""
+}
+
+function AddDoctor() {
   const [departments, setDepartments] = useState([])
-  const [departmentsLoading, setDepartmentsLoading] = useState(true)
   const [departmentsError, setDepartmentsError] = useState("")
-  const [search, setSearch] = useState("")
-  const [selectedDepartment, setSelectedDepartment] = useState("")
-  const [currentPage, setCurrentPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(0)
-  const [totalDoctors, setTotalDoctors] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
-
-  const doctorsPerPage = 6
+  const [form, setForm] = useState(emptyForm)
+  const [image, setImage] = useState(null)
+  const [preview, setPreview] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const fileInput = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
 
     const fetchDepartments = async () => {
       try {
-        setDepartmentsLoading(true)
-        setDepartmentsError("")
-
         const res = await fetch(
           `${import.meta.env.VITE_API_URL}/departments/allDepartments`,
-          {
-            signal: controller.signal
-          }
+          { signal: controller.signal }
         )
-
         const data = await res.json()
 
         if (!res.ok) {
-          throw new Error(
-            data.message || "Failed to fetch departments"
-          )
+          throw new Error(data.message || "Failed to fetch departments")
         }
 
         setDepartments(data)
       } catch (error) {
-        if (error.name === "AbortError") {
-          return
-        }
-
-        console.error(
-          "Failed to fetch departments:",
-          error
-        )
-
-        setDepartments([])
-        setDepartmentsError(
-          error.message || "Failed to fetch departments"
-        )
-      } finally {
-        if (!controller.signal.aborted) {
-          setDepartmentsLoading(false)
+        if (error.name !== "AbortError") {
+          setDepartmentsError(error.message)
         }
       }
     }
 
     fetchDepartments()
 
-    return () => {
-      controller.abort()
-    }
+    return () => controller.abort()
   }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
-
-    const fetchDoctors = async () => {
-      try {
-        setLoading(true)
-        setError("")
-
-        const params = new URLSearchParams()
-
-        if (search.trim()) {
-          params.append("search", search.trim())
-        }
-
-        if (selectedDepartment) {
-          params.append("department", selectedDepartment)
-        }
-
-        params.append("page", currentPage)
-        params.append("limit", doctorsPerPage)
-
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/doctors/search?${params.toString()}`,
-          {
-            signal: controller.signal
-          }
-        )
-
-        const data = await res.json()
-
-        if (!res.ok) {
-          throw new Error(
-            data.message || "Failed to fetch doctors"
-          )
-        }
-
-        setDoctors(data.doctors || [])
-        setTotalDoctors(data.totalDoctors || 0)
-        setTotalPages(data.totalPages || 0)
-      } catch (error) {
-        if (error.name === "AbortError") {
-          return
-        }
-
-        console.error("Failed to fetch doctors:", error)
-
-        setError(
-          error.message || "Failed to fetch doctors"
-        )
-
-        setDoctors([])
-        setTotalDoctors(0)
-        setTotalPages(0)
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-        }
-      }
-    }
-
-    const timeoutId = setTimeout(fetchDoctors, 400)
-
     return () => {
-      clearTimeout(timeoutId)
-      controller.abort()
+      if (preview) URL.revokeObjectURL(preview)
     }
-  }, [search, selectedDepartment, currentPage])
+  }, [preview])
 
-  const handleSearchChange = (e) => {
-    setSearch(e.target.value)
-    setCurrentPage(1)
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value })
   }
 
-  const handleDepartmentChange = (e) => {
-    setSelectedDepartment(e.target.value)
-    setCurrentPage(1)
+  const handleImageChange = (e) => {
+    const file = e.target.files[0] || null
+    setImage(file)
+    setPreview(file ? URL.createObjectURL(file) : "")
   }
 
-  const goToPage = (page) => {
-    if (page < 1 || page > totalPages) {
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    if (
+      !form.name.trim() ||
+      !form.department ||
+      form.experienceYears === "" ||
+      !form.description.trim() ||
+      !image
+    ) {
+      toast.error("Please fill in all fields")
       return
     }
 
-    setCurrentPage(page)
+    try {
+      setSubmitting(true)
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    })
+      const formData = new FormData()
+      formData.append("name", form.name.trim())
+      formData.append("department", form.department)
+      formData.append("experienceYears", form.experienceYears)
+      formData.append("description", form.description.trim())
+      formData.append("image", image)
+
+      const res = await fetch(
+        `${import.meta.env.VITE_API_URL}/doctors/addDoctors`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`
+          },
+          body: formData
+        }
+      )
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to add doctor")
+      }
+
+      toast.success("Doctor added successfully")
+      setForm(emptyForm)
+      setImage(null)
+      setPreview("")
+      fileInput.current.value = ""
+    } catch (error) {
+      toast.error(error.message || "Failed to add doctor")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -165,270 +121,134 @@ function AllDoctors() {
       style={{ backgroundColor: "#f4f9fb" }}
     >
       <div className="container">
-        <div className="text-center mb-5">
-          <h1
-            className="fw-bold mb-2"
-            style={{ color: "#102a43" }}
-          >
-            Our Doctors
-          </h1>
-
-          <p className="text-secondary mb-0">
-            Find the right doctor for your healthcare needs.
-          </p>
-        </div>
-
-        <div
-          className="bg-white rounded-4 border shadow-sm p-4 mb-5"
-          style={{ borderColor: "#e1e9ef" }}
-        >
-          <div className="row g-4">
-            <div className="col-12 col-md-7">
-              <label
-                htmlFor="doctorSearch"
-                className="form-label fw-semibold"
+        <div className="row justify-content-center">
+          <div className="col-12 col-md-9 col-lg-7">
+            <div className="bg-white rounded-4 border shadow-sm p-4 p-md-5">
+              <h1
+                className="fw-bold text-center mb-4"
+                style={{ color: "#102a43" }}
               >
-                Search Doctor
-              </label>
+                Add Doctor
+              </h1>
 
-              <input
-                id="doctorSearch"
-                type="text"
-                value={search}
-                onChange={handleSearchChange}
-                placeholder="Search by doctor name..."
-                className="form-control"
-                disabled={loading && !doctors.length}
-              />
-            </div>
-
-            <div className="col-12 col-md-5">
-              <label
-                htmlFor="departmentFilter"
-                className="form-label fw-semibold"
-              >
-                Filter By Department
-              </label>
-
-              {departmentsLoading ? (
-                <select
-                  id="departmentFilter"
-                  className="form-select"
-                  disabled
-                >
-                  <option>Loading departments...</option>
-                </select>
-              ) : departmentsError ? (
-                <div>
-                  <select
-                    id="departmentFilter"
-                    className="form-select"
-                    disabled
-                  >
-                    <option>
-                      Unable to load departments
-                    </option>
-                  </select>
-
-                  <small className="text-danger">
-                    {departmentsError}
-                  </small>
-                </div>
-              ) : (
-                <select
-                  id="departmentFilter"
-                  value={selectedDepartment}
-                  onChange={handleDepartmentChange}
-                  className="form-select"
-                >
-                  <option value="">
-                    All Departments
-                  </option>
-
-                  {departments.map((department) => (
-                    <option
-                      key={department._id}
-                      value={department._id}
-                    >
-                      {department.name}
-                    </option>
-                  ))}
-                </select>
+              {departmentsError && (
+                <div className="alert alert-danger">{departmentsError}</div>
               )}
+
+              <form onSubmit={handleSubmit}>
+                <div className="mb-3">
+                  <label htmlFor="name" className="form-label fw-semibold">
+                    Doctor Name
+                  </label>
+                  <input
+                    id="name"
+                    name="name"
+                    className="form-control"
+                    value={form.name}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="department" className="form-label fw-semibold">
+                    Department
+                  </label>
+                  <select
+                    id="department"
+                    name="department"
+                    className="form-select"
+                    value={form.department}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                  >
+                    <option value="">Select department</option>
+                    {departments.map((department) => (
+                      <option key={department._id} value={department._id}>
+                        {department.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="experienceYears" className="form-label fw-semibold">
+                    Experience Years
+                  </label>
+                  <input
+                    id="experienceYears"
+                    name="experienceYears"
+                    type="number"
+                    min="0"
+                    className="form-control"
+                    value={form.experienceYears}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="description" className="form-label fw-semibold">
+                    Description
+                  </label>
+                  <textarea
+                    id="description"
+                    name="description"
+                    rows="4"
+                    className="form-control"
+                    value={form.description}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className="mb-4">
+                  <label htmlFor="image" className="form-label fw-semibold">
+                    Doctor Image
+                  </label>
+                  <input
+                    id="image"
+                    ref={fileInput}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="form-control"
+                    onChange={handleImageChange}
+                    required
+                    disabled={submitting}
+                  />
+                  {preview && (
+                    <img
+                      src={preview}
+                      alt="Doctor preview"
+                      className="rounded-3 border mt-3"
+                      style={{ width: 160, height: 160, objectFit: "cover" }}
+                    />
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn w-100 py-2 fw-semibold text-white"
+                  style={{ backgroundColor: "#087f8c" }}
+                  disabled={submitting}
+                >
+                  {submitting ? "Adding Doctor..." : "Add Doctor"}
+                </button>
+              </form>
+
+              <div className="text-center mt-3">
+                <Link to="/allDoctors">View all doctors</Link>
+              </div>
             </div>
           </div>
         </div>
-
-        {!loading && !error && totalDoctors > 0 && (
-          <div className="d-flex justify-content-between align-items-center mb-4">
-            <h2
-              className="h5 fw-bold mb-0"
-              style={{ color: "#102a43" }}
-            >
-              Available Doctors
-            </h2>
-
-            <span className="text-secondary small">
-              Showing {doctors.length} of {totalDoctors} doctors
-            </span>
-          </div>
-        )}
-
-        {loading && (
-          <div className="text-center py-5">
-            <div
-              className="spinner-border mb-3"
-              style={{ color: "#087f8c" }}
-              role="status"
-            />
-
-            <p className="text-secondary mb-0">
-              Loading doctors...
-            </p>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div
-            className="bg-white rounded-4 border shadow-sm text-center p-5"
-            style={{ borderColor: "#e1e9ef" }}
-          >
-            <h4 className="fw-bold text-danger mb-2">
-              Failed To Load Doctors
-            </h4>
-
-            <p className="text-secondary mb-0">
-              {error}
-            </p>
-          </div>
-        )}
-
-        {!loading && !error && doctors.length === 0 && (
-          <div
-            className="bg-white rounded-4 border shadow-sm text-center p-5"
-            style={{ borderColor: "#e1e9ef" }}
-          >
-            <h4
-              className="fw-bold mb-2"
-              style={{ color: "#102a43" }}
-            >
-              No Doctors Found
-            </h4>
-
-            <p className="text-secondary mb-0">
-              Try changing your search or department filter.
-            </p>
-          </div>
-        )}
-
-        {!loading && !error && doctors.length > 0 && (
-          <div className="row g-4">
-            {doctors.map((doctor) => (
-              <div
-                className="col-12 col-md-6 col-lg-4"
-                key={doctor._id}
-              >
-                <Link
-                  to={`/doctor/${doctor._id}`}
-                  className="text-decoration-none"
-                >
-                  <div
-                    className="bg-white rounded-4 border shadow-sm p-4 text-center h-100"
-                    style={{ borderColor: "#e1e9ef" }}
-                  >
-                    <img
-                      src={`${import.meta.env.VITE_API_URL}/uploads/${doctor.image}`}
-                      alt={doctor.name}
-                      className="rounded-circle object-fit-cover border mb-4"
-                      width="140"
-                      height="140"
-                    />
-
-                    <h3
-                      className="h5 fw-bold mb-2"
-                      style={{ color: "#102a43" }}
-                    >
-                      {doctor.name}
-                    </h3>
-
-                    <p
-                      className="mb-2 fw-semibold"
-                      style={{ color: "#087f8c" }}
-                    >
-                      {doctor.department?.name || "No Department"}
-                    </p>
-
-                    <p className="small text-secondary mb-0">
-                      {doctor.experienceYears} Years Of Experience
-                    </p>
-                  </div>
-                </Link>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!loading && !error && totalPages > 1 && (
-          <nav
-            className="mt-5"
-            aria-label="Doctors pagination"
-          >
-            <ul className="pagination justify-content-center mb-0">
-              <li
-                className={`page-item ${
-                  currentPage === 1 ? "disabled" : ""
-                }`}
-              >
-                <button
-                  type="button"
-                  className="page-link"
-                  onClick={() => goToPage(currentPage - 1)}
-                  disabled={currentPage === 1}
-                >
-                  Previous
-                </button>
-              </li>
-
-              {Array.from(
-                { length: totalPages },
-                (_, index) => index + 1
-              ).map((page) => (
-                <li
-                  key={page}
-                  className={`page-item ${
-                    currentPage === page ? "active" : ""
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className="page-link"
-                    onClick={() => goToPage(page)}
-                  >
-                    {page}
-                  </button>
-                </li>
-              ))}
-
-              <li
-                className={`page-item ${
-                  currentPage === totalPages ? "disabled" : ""
-                }`}
-              >
-                <button
-                  type="button"
-                  className="page-link"
-                  onClick={() => goToPage(currentPage + 1)}
-                  disabled={currentPage === totalPages}
-                >
-                  Next
-                </button>
-              </li>
-            </ul>
-          </nav>
-        )}
       </div>
     </section>
   )
 }
 
-export default AllDoctors
+export default AddDoctor
